@@ -5,7 +5,7 @@
     <link>https://wwwitte.github.io/Energie-am-Morgen</link>
     <description>Täglich die spannendsten News zu erneuerbaren Energien in Deutschland – kompakt und eingeordnet. Shownotes und Disclaimer: tinyurl.com/energieammorgen</description>
     <language>de</language>
-    <lastBuildDate>Mon, 30 Nov 2026 10:37:30 GMT</lastBuildDate>
+    <lastBuildDate>Tue, 01 Dec 2026 16:42:29 GMT</lastBuildDate>
     <itunes:author>Energie am Morgen</itunes:author>
     <itunes:explicit>false</itunes:explicit>
     <itunes:type>episodic</itunes:type>
@@ -20,6 +20,21 @@
       <title>Energie am Morgen</title>
       <link>https://wwwitte.github.io/Energie-am-Morgen</link>
     </image>
+    <item>
+      <title>Energie am Morgen – 01.12.2026: Energiepaket, Klimakosten &amp; Dunkelflaute-Speicher</title>
+      <description>Herzlich Willkommen zu Energie am Morgen. Dein täglicher News-Podcast rund um erneuerbare Energien. Heute besprechen wir das neue Energiepaket von Union und SPD, warum Klimaneutralität die Wirtschaft weniger kostet als oft behauptet, und weshalb Deutschland jetzt schon mit dem Aufbau von Wasserstoff ...</description>
+      <pubDate>Tue, 01 Dec 2026 06:00:00 GMT</pubDate>
+      <guid isPermaLink="true">https://wwwitte.github.io/Energie-am-Morgen/episodes/2026-12-01.mp3</guid>
+      <link>https://wwwitte.github.io/Energie-am-Morgen/episodes/2026-12-01.mp3</link>
+      <enclosure url="https://wwwitte.github.io/Energie-am-Morgen/episodes/2026-12-01.mp3" type="audio/mpeg" length="5376670" />
+      <itunes:title>Energie am Morgen – 01.12.2026: Energiepaket, Klimakosten &amp; Dunkelflaute-Speicher</itunes:title>
+      <itunes:author>Energie am Morgen</itunes:author>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:episode>223</itunes:episode>
+      <itunes:image href="https://wwwitte.github.io/Energie-am-Morgen/cover_2d2844a0.jpg" />
+      <itunes:duration>05:36</itunes:duration>
+    </item>
     <item>
       <title>Energie am Morgen – 30.11.2026: Suedlink-Milliarden, Dunkelflauten &amp; 74% Erneuerbare im Strommix</title>
       <description>Herzlich Willkommen zu Energie am Morgen. Dein täglicher News-Podcast rund um erneuerbare Energien. Heute besprechen wir einen Milliardenkredit für die Stromautobahn Suedlink, warum lange Dunkelflauten laut einer neuen Studie beherrschbar sind – und was der aktuelle Erneuerbare-Anteil im deutschen S ...</description>
