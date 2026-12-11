@@ -5,7 +5,7 @@
     <link>https://wwwitte.github.io/Energie-am-Morgen</link>
     <description>Täglich die spannendsten News zu erneuerbaren Energien in Deutschland – kompakt und eingeordnet. Shownotes und Disclaimer: tinyurl.com/energieammorgen</description>
     <language>de</language>
-    <lastBuildDate>Thu, 10 Dec 2026 16:00:46 GMT</lastBuildDate>
+    <lastBuildDate>Fri, 11 Dec 2026 15:50:48 GMT</lastBuildDate>
     <itunes:author>Energie am Morgen</itunes:author>
     <itunes:explicit>false</itunes:explicit>
     <itunes:type>episodic</itunes:type>
@@ -20,6 +20,21 @@
       <title>Energie am Morgen</title>
       <link>https://wwwitte.github.io/Energie-am-Morgen</link>
     </image>
+    <item>
+      <title>Energie am Morgen – 11.12.2026: EEG 2027, Batterie-Bestandsschutz &amp; Dezember-Netzereignis</title>
+      <description>Herzlich Willkommen zu Energie am Morgen. Dein täglicher News-Podcast rund um erneuerbare Energien. Heute besprechen wir das neue EEG zweitausendsiebenundzwanzig und was es für Solar, Wind und Netze bedeutet, warum Betreiber von Batteriespeichern jetzt besonders schnell handeln müssen, und was am si ...</description>
+      <pubDate>Fri, 11 Dec 2026 06:00:00 GMT</pubDate>
+      <guid isPermaLink="true">https://wwwitte.github.io/Energie-am-Morgen/episodes/2026-12-11.mp3</guid>
+      <link>https://wwwitte.github.io/Energie-am-Morgen/episodes/2026-12-11.mp3</link>
+      <enclosure url="https://wwwitte.github.io/Energie-am-Morgen/episodes/2026-12-11.mp3" type="audio/mpeg" length="5615742" />
+      <itunes:title>Energie am Morgen – 11.12.2026: EEG 2027, Batterie-Bestandsschutz &amp; Dezember-Netzereignis</itunes:title>
+      <itunes:author>Energie am Morgen</itunes:author>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:episode>232</itunes:episode>
+      <itunes:image href="https://wwwitte.github.io/Energie-am-Morgen/cover_2d2844a0.jpg" />
+      <itunes:duration>05:50</itunes:duration>
+    </item>
     <item>
       <title>Energie am Morgen – 10.12.2026: EEG-Reform beschlossen, Netzpaket ohne Schwung &amp; Solarstrom aus Marokko</title>
       <description>Herzlich Willkommen zu Energie am Morgen. Dein täglicher News-Podcast rund um erneuerbare Energien. Heute besprechen wir das neue EEG-Reformpaket das der Bundestag beschlossen hat, warum das Netzpaket dabei hinter den Erwartungen zurückbleibt, und ob Solarstrom aus Marokko wirklich eine realistische ...</description>
