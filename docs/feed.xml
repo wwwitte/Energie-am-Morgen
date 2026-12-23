@@ -5,7 +5,7 @@
     <link>https://wwwitte.github.io/Energie-am-Morgen</link>
     <description>Täglich die spannendsten News zu erneuerbaren Energien in Deutschland – kompakt und eingeordnet. Shownotes und Disclaimer: tinyurl.com/energieammorgen</description>
     <language>de</language>
-    <lastBuildDate>Tue, 22 Dec 2026 07:59:16 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 23 Dec 2026 06:36:16 GMT</lastBuildDate>
     <itunes:author>Energie am Morgen</itunes:author>
     <itunes:explicit>false</itunes:explicit>
     <itunes:type>episodic</itunes:type>
@@ -20,6 +20,21 @@
       <title>Energie am Morgen</title>
       <link>https://wwwitte.github.io/Energie-am-Morgen</link>
     </image>
+    <item>
+      <title>Energie am Morgen – 23.12.2026: Energiewende-Monitoring 2025, Stromreserven &amp; PV-Ausblick 2027</title>
+      <description>Herzlich Willkommen zu Energie am Morgen. Dein täglicher News-Podcast rund um erneuerbare Energien. Heute besprechen wir den neuen Energiewende-Monitoring-Bericht der Expertenkommission, die wachsenden Anforderungen an die deutsche Stromversorgung und was das Photovoltaik-Jahr zweitausendsiebzehn st ...</description>
+      <pubDate>Wed, 23 Dec 2026 06:00:00 GMT</pubDate>
+      <guid isPermaLink="true">https://wwwitte.github.io/Energie-am-Morgen/episodes/2026-12-23.mp3</guid>
+      <link>https://wwwitte.github.io/Energie-am-Morgen/episodes/2026-12-23.mp3</link>
+      <enclosure url="https://wwwitte.github.io/Energie-am-Morgen/episodes/2026-12-23.mp3" type="audio/mpeg" length="5549705" />
+      <itunes:title>Energie am Morgen – 23.12.2026: Energiewende-Monitoring 2025, Stromreserven &amp; PV-Ausblick 2027</itunes:title>
+      <itunes:author>Energie am Morgen</itunes:author>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:episode>244</itunes:episode>
+      <itunes:image href="https://wwwitte.github.io/Energie-am-Morgen/cover_2d2844a0.jpg" />
+      <itunes:duration>05:46</itunes:duration>
+    </item>
     <item>
       <title>Energie am Morgen – 22.12.2026: Jahresrückblick 2026, Netz-Kritik &amp; Großspeicher-Daten</title>
       <description>Herzlich Willkommen zu Energie am Morgen. Dein täglicher News-Podcast rund um erneuerbare Energien. Heute besprechen wir den energiepolitischen Jahresrückblick zweitausendsechsundzwanzig, die scharf formulierte Kritik einer Windenergie-Chefin an deutschen Stromnetzen und dem Wirtschaftsministerium s ...</description>
