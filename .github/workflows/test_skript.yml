@@ -26,7 +26,7 @@ jobs:
       - name: "Testlauf: Skript generieren (ohne Audio)"
         env:
           CLAUDE_API_KEY: ${{ secrets.CLAUDE_API_KEY }}
-          # Kein ELEVENLABS_API_KEY benötigt!
+          # Kein GOOGLE_TTS_API_KEY benötigt!
         run: python podcast_generator.py --test
 
       - name: Generiertes Skript hochladen
