@@ -39,8 +39,8 @@ jobs:
       - name: Podcast generieren
         env:
           CLAUDE_API_KEY: ${{ secrets.CLAUDE_API_KEY }}
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+          CHIRP_VOICE_NAME: ${{ secrets.CHIRP_VOICE_NAME }}
           PODCAST_EMAIL: ${{ secrets.PODCAST_EMAIL }}
           GITHUB_USERNAME: ${{ github.repository_owner }}
           GITHUB_REPO_NAME: ${{ github.event.repository.name }}

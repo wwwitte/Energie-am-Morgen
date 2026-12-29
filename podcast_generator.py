@@ -8,7 +8,7 @@ Ablauf:
   3b. Gesicherte Faktenbasis aus facts.txt laden (via update_facts.py aktuell gehalten)
   4. Claude (Anthropic) wählt die 3 spannendsten neuen Themen und erstellt das Skript
   5. Faktencheck-Schleife: zweiter Claude-Call prüft Skript gegen Faktenbasis und Originalartikel
-  6. Audio via ElevenLabs erzeugen
+  6. Audio via Google Cloud Text-to-Speech (Chirp 3 HD) erzeugen
   7. MP3 + RSS-Feed + Datenbank speichern (-> GitHub Pages)
 
 Datenbank-Logik:
@@ -17,11 +17,15 @@ Datenbank-Logik:
   - Ähnlichkeit wird über gemeinsame Schlüsselwörter erkannt (keine exakte Übereinstimmung nötig)
 """
 
+import base64
 import datetime
+import shutil
+import subprocess
 import sys
 import json
 import os
 import re
+import tempfile
 import time
 import hashlib
 import xml.etree.ElementTree as ET
@@ -38,8 +42,11 @@ import requests as req_lib
 # ---------------------------------------------------------------------------
 
 CLAUDE_API_KEY = os.environ["CLAUDE_API_KEY"]
-ELEVENLABS_API_KEY = os.environ.get("ELEVENLABS_API_KEY", "")  # Im Test-Modus nicht benötigt
-ELEVENLABS_VOICE_ID = os.environ.get("ELEVENLABS_VOICE_ID", "EXAVITQu4vr4xnSDxMaL")  # Default: Adam
+GOOGLE_TTS_API_KEY = os.environ.get("GOOGLE_TTS_API_KEY", "")  # Im Test-Modus nicht benötigt
+CHIRP_VOICE_NAME = os.environ.get("CHIRP_VOICE_NAME") or "de-DE-Chirp3-HD-Charon"
+CHIRP_LANGUAGE_CODE = os.environ.get("CHIRP_LANGUAGE_CODE") or "de-DE"
+CHIRP_SPEAKING_RATE = float(os.environ.get("CHIRP_SPEAKING_RATE") or "1.05")
+CHIRP_MAX_BYTES = 4500  # Sicherheitsabstand zum 5.000-Byte-Limit der Google TTS REST-API
 GITHUB_USERNAME = os.environ.get("GITHUB_USERNAME", "")
 GITHUB_REPO_NAME = os.environ.get("GITHUB_REPO_NAME", "")
 PODCAST_TITLE = "Energie am Morgen"
@@ -555,55 +562,238 @@ Das erste Element muss <break time="1s"/> gefolgt von „Herzlich Willkommen" se
     return corrected_script
 
 
-def generate_audio(script: str, output_path: str) -> None:
-    """Wandelt das Skript per ElevenLabs API in eine MP3-Datei um."""
-    print(f"🎙️  Audio generieren via ElevenLabs -> {output_path} ...")
-    url = f"https://api.elevenlabs.io/v1/text-to-speech/{ELEVENLABS_VOICE_ID}"
+def _find_ffmpeg() -> str | None:
+    """Sucht ffmpeg im System-PATH oder über imageio-ffmpeg."""
+    if shutil.which("ffmpeg") is not None:
+        return "ffmpeg"
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except ImportError:
+        return None
+
+
+def _split_text_by_bytes(text: str, max_bytes: int = CHIRP_MAX_BYTES) -> list[str]:
+    """Teilt langen Text an Absatz-/Satzgrenzen in UTF-8-Chunks unter max_bytes."""
+    text = text.strip()
+    if not text:
+        return []
+    if len(text.encode("utf-8")) <= max_bytes:
+        return [text]
+
+    chunks: list[str] = []
+    current = ""
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    units: list[str] = []
+    for para in paragraphs:
+        if len(para.encode("utf-8")) <= max_bytes:
+            units.append(para)
+        else:
+            sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", para) if s.strip()]
+            units.extend(sentences)
+
+    for unit in units:
+        candidate = f"{current}\n\n{unit}".strip() if current else unit
+        if len(candidate.encode("utf-8")) <= max_bytes:
+            current = candidate
+        else:
+            if current:
+                chunks.append(current)
+            if len(unit.encode("utf-8")) <= max_bytes:
+                current = unit
+            else:
+                # Letzter Fallback für überlange Einzelsätze: Wortgrenzen
+                words = unit.split()
+                word_buf = ""
+                for word in words:
+                    w_cand = f"{word_buf} {word}".strip()
+                    if len(w_cand.encode("utf-8")) <= max_bytes:
+                        word_buf = w_cand
+                    else:
+                        if word_buf:
+                            chunks.append(word_buf)
+                        word_buf = word
+                current = word_buf
+
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def _split_script_for_chirp(script: str, max_bytes: int = CHIRP_MAX_BYTES) -> list[tuple[str, float]]:
+    """Zerlegt das Skript an <break time="..."/>-Tags in (Text, PauseDanachInSekunden)-Paare.
+
+    Chirp 3 HD unterstützt kein klassisches SSML; Pausen werden daher sauber
+    per ffmpeg zwischen den synthetisierten Audio-Chunks eingefügt.
+    """
+    break_pattern = re.compile(r'<break\s+time="([\d.]+)(ms|s)"\s*/?>', re.IGNORECASE)
+    segments: list[tuple[str, float]] = []
+    pos = 0
+
+    for match in break_pattern.finditer(script):
+        raw_text = script[pos:match.start()]
+        clean_text = re.sub(r"<[^>]+>", "", raw_text).strip()
+        duration = float(match.group(1))
+        if match.group(2).lower() == "ms":
+            duration /= 1000.0
+        if clean_text:
+            sub_chunks = _split_text_by_bytes(clean_text, max_bytes)
+            for idx, sub in enumerate(sub_chunks):
+                pause = duration if idx == len(sub_chunks) - 1 else 0.0
+                segments.append((sub, pause))
+        pos = match.end()
+
+    tail = re.sub(r"<[^>]+>", "", script[pos:]).strip()
+    if tail:
+        for sub in _split_text_by_bytes(tail, max_bytes):
+            segments.append((sub, 0.0))
+
+    return segments
+
+
+def _synthesize_chirp_chunk(text: str) -> bytes:
+    """Ruft die Google Cloud Text-to-Speech REST-API für einen Chirp-3-HD-Chunk auf."""
+    url = "https://texttospeech.googleapis.com/v1/text:synthesize"
     headers = {
-        "xi-api-key": ELEVENLABS_API_KEY,
-        "Content-Type": "application/json",
+        "X-Goog-Api-Key": GOOGLE_TTS_API_KEY,
+        "Content-Type": "application/json; charset=utf-8",
     }
     payload = {
-        "text": script,
-        "model_id": "eleven_multilingual_v2",      # Bestes Modell für Deutsch
-        "speed": 1.15,                             # Sprechgeschwindigkeit: 0.7–1.2 (1.0 = normal)
-        "voice_settings": {
-            "stability": 0.65,         # 0.0–1.0: höher = konsistenter, weniger ausdrucksstark
-            "similarity_boost": 0.8,   # 0.0–1.0: höher = näher an Originalstimme
-            "style": 0.3,              # 0.0–1.0: Ausdrucksstärke / Stil
-            "use_speaker_boost": True, # Klarheit der Stimme verbessern
+        "input": {"text": text},
+        "voice": {
+            "languageCode": CHIRP_LANGUAGE_CODE,
+            "name": CHIRP_VOICE_NAME,
+        },
+        "audioConfig": {
+            "audioEncoding": "MP3",
+            "speakingRate": CHIRP_SPEAKING_RATE,
         },
     }
-    # Retry-Logik für transiente Netzwerk-/Timeout-Fehler
+
     max_retries = 3
     for attempt in range(1, max_retries + 1):
         try:
-            response = req_lib.post(url, json=payload, headers=headers, timeout=300)
-            break
+            response = req_lib.post(url, json=payload, headers=headers, timeout=180)
         except req_lib.exceptions.Timeout:
             if attempt < max_retries:
                 wait = 10 * attempt
                 print(f"   ⏳ Timeout (Versuch {attempt}/{max_retries}) – warte {wait}s und versuche erneut ...")
                 time.sleep(wait)
-            else:
-                raise RuntimeError(
-                    f"ElevenLabs API Timeout nach {max_retries} Versuchen. "
-                    "Das Skript ist möglicherweise zu lang für die API."
-                )
+                continue
+            raise RuntimeError(
+                f"Google TTS API Timeout nach {max_retries} Versuchen."
+            )
         except req_lib.exceptions.ConnectionError as e:
             if attempt < max_retries:
                 wait = 10 * attempt
                 print(f"   🔌 Verbindungsfehler (Versuch {attempt}/{max_retries}) – warte {wait}s ...")
                 time.sleep(wait)
-            else:
-                raise RuntimeError(f"ElevenLabs API Verbindungsfehler: {e}")
+                continue
+            raise RuntimeError(f"Google TTS API Verbindungsfehler: {e}")
 
-    if response.status_code != 200:
+        if response.status_code in (429, 500, 502, 503, 504) and attempt < max_retries:
+            wait = 10 * attempt
+            print(f"   ⏳ Google TTS Status {response.status_code} (Versuch {attempt}/{max_retries}) – warte {wait}s ...")
+            time.sleep(wait)
+            continue
+
+        if response.status_code != 200:
+            raise RuntimeError(
+                f"Google TTS API Fehler {response.status_code}: {response.text}"
+            )
+
+        data = response.json()
+        audio_b64 = data.get("audioContent")
+        if not audio_b64:
+            raise RuntimeError("Google TTS API Antwort enthält kein 'audioContent'.")
+        return base64.b64decode(audio_b64)
+
+    raise RuntimeError("Google TTS API fehlgeschlagen.")
+
+
+def generate_audio(script: str, output_path: str) -> None:
+    """Wandelt das Skript per Google Cloud Text-to-Speech (Chirp 3 HD) in eine MP3-Datei um."""
+    if not GOOGLE_TTS_API_KEY:
         raise RuntimeError(
-            f"ElevenLabs API Fehler {response.status_code}: {response.text}"
+            "GOOGLE_TTS_API_KEY fehlt. Bitte als GitHub Secret setzen."
         )
-    with open(output_path, "wb") as f:
-        f.write(response.content)
+
+    chunks = _split_script_for_chirp(script)
+    if not chunks:
+        raise RuntimeError("Skript ist leer – kein Audio erzeugt.")
+
+    print(
+        f"🎙️  Audio generieren via Chirp 3 HD ({CHIRP_VOICE_NAME}, "
+        f"{len(chunks)} Chunk(s)) -> {output_path} ..."
+    )
+
+    if len(chunks) == 1 and chunks[0][1] <= 0:
+        audio_bytes = _synthesize_chirp_chunk(chunks[0][0])
+        with open(output_path, "wb") as f:
+            f.write(audio_bytes)
+        size_kb = Path(output_path).stat().st_size // 1024
+        print(f"   Sprach-Audio gespeichert ({size_kb} KB).")
+        return
+
+    ffmpeg_bin = _find_ffmpeg()
+    if ffmpeg_bin is None:
+        raise RuntimeError("ffmpeg nicht verfügbar – kann Chirp-Chunks nicht zusammenfügen.")
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        inputs: list[str] = []
+        filter_parts: list[str] = []
+        stream_labels: list[str] = []
+        stream_idx = 0
+
+        for idx, (chunk_text, pause_after) in enumerate(chunks, start=1):
+            byte_len = len(chunk_text.encode("utf-8"))
+            print(f"   Chunk {idx}/{len(chunks)} ({byte_len} Bytes) ...")
+            chunk_path = Path(tmpdir) / f"chunk_{idx:02d}.mp3"
+            chunk_path.write_bytes(_synthesize_chirp_chunk(chunk_text))
+
+            inputs.extend(["-i", str(chunk_path)])
+            lbl = f"a{stream_idx}"
+            filter_parts.append(f"[{stream_idx}:a]aresample=44100,aformat=channel_layouts=mono[{lbl}]")
+            stream_labels.append(f"[{lbl}]")
+            stream_idx += 1
+
+            # Pause nur zwischen Chunks einfügen (nicht nach dem allerletzten Chunk)
+            if pause_after > 0 and idx < len(chunks):
+                sil_path = Path(tmpdir) / f"sil_{idx:02d}.mp3"
+                sil_cmd = [
+                    ffmpeg_bin, "-y",
+                    "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
+                    "-t", f"{pause_after:.2f}",
+                    "-q:a", "9",
+                    "-acodec", "libmp3lame",
+                    str(sil_path),
+                ]
+                sil_res = subprocess.run(sil_cmd, capture_output=True, text=True)
+                if sil_res.returncode != 0:
+                    raise RuntimeError(f"ffmpeg Stille-Erzeugung fehlgeschlagen:\n{sil_res.stderr[-500:]}")
+                inputs.extend(["-i", str(sil_path)])
+                lbl = f"a{stream_idx}"
+                filter_parts.append(f"[{stream_idx}:a]aresample=44100,aformat=channel_layouts=mono[{lbl}]")
+                stream_labels.append(f"[{lbl}]")
+                stream_idx += 1
+
+        concat_expr = f"{''.join(stream_labels)}concat=n={len(stream_labels)}:v=0:a=1[out]"
+        filter_complex = ";".join(filter_parts + [concat_expr])
+
+        cmd = [
+            ffmpeg_bin, "-y",
+            *inputs,
+            "-filter_complex", filter_complex,
+            "-map", "[out]",
+            "-ar", "44100",
+            "-ab", "128k",
+            "-codec:a", "libmp3lame",
+            output_path,
+        ]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise RuntimeError(f"ffmpeg Concat-Fehler:\n{result.stderr[-500:]}")
+
     size_kb = Path(output_path).stat().st_size // 1024
     print(f"   Sprach-Audio gespeichert ({size_kb} KB).")
 
@@ -627,16 +817,11 @@ def combine_with_jingle(speech_path: str, output_path: str) -> None:
         return
 
     # ffmpeg-Binary finden: System-PATH oder imageio-ffmpeg als Fallback
-    ffmpeg_bin = "ffmpeg"
-    if shutil.which("ffmpeg") is None:
-        try:
-            import imageio_ffmpeg
-            ffmpeg_bin = imageio_ffmpeg.get_ffmpeg_exe()
-            print("   (ffmpeg via imageio-ffmpeg gefunden)")
-        except ImportError:
-            print("⚠️  ffmpeg nicht verfügbar – Episode ohne Jingle.")
-            shutil.copy(speech_path, output_path)
-            return
+    ffmpeg_bin = _find_ffmpeg()
+    if ffmpeg_bin is None:
+        print("⚠️  ffmpeg nicht verfügbar – Episode ohne Jingle.")
+        shutil.copy(speech_path, output_path)
+        return
 
     print("🎵 Jingle einbauen (Anfang + Ende) ...")
 
@@ -932,7 +1117,7 @@ def main() -> None:
     print("\n✅ Fertig!")
     print(f"   Richtlinien : {PROMPT_FILE}")
     print(f"   Datenbank   : {MEMORY_FILE} ({len(memory['archive'])} Einträge gesamt)")
-    print(f"   Modell      : claude-sonnet-4-6 + ElevenLabs")
+    print(f"   Modell      : claude-sonnet-4-6 + {CHIRP_VOICE_NAME}")
     print(f"   Skript      : {script_path}")
     print(f"   Audio       : {audio_path}")
     print(f"   Feed        : docs/feed.xml")
@@ -949,7 +1134,7 @@ def main_test() -> None:
     (News abrufen → Claude-Skript → Faktencheck), speichert das Ergebnis
     als .txt in test-output/ und beendet sich dann.
 
-    Kein ElevenLabs, kein Audio, kein Archiv, kein Memory-Update, kein RSS.
+    Kein Google TTS, kein Audio, kein Archiv, kein Memory-Update, kein RSS.
     """
     today = datetime.date.today()
     date_str = today.strftime("%Y-%m-%d")
