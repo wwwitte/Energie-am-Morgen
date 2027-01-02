@@ -1,5 +1,5 @@
 # Energie am Morgen – Gesicherte Faktenbasis
-# Automatisch aktualisiert: 01.01.2027
+# Automatisch aktualisiert: 02.01.2027
 # Quellen: SMARD (Bundesnetzagentur), energy-charts.info (Fraunhofer ISE)
 # Manuelle Ergänzungen: statische Ziele und politische Rollen
 
